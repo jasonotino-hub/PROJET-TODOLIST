@@ -59,3 +59,22 @@ h1 { color: #1f3864; margin-bottom: 0.75rem; }
 .badge-gris { background: #f1f5f9; color: #475569; }
 
 .vide { background: #fff; padding: 1.5rem; border-radius: 8px; color: #64748b; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-top: 1rem; }
+h2 { color: #1f3864; font-size: 1.2rem; margin: 1.75rem 0 0.75rem; }
+.formulaire select, .formulaire textarea { padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 1rem; font-family: inherit; }
+.formulaire-ligne { display: flex; flex-direction: row; align-items: flex-end; gap: 0.75rem; max-width: 100%; }
+.champ-croissant { flex: 1; }
+.ligne-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; }
+
+.entete-liste { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.actions-liste { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.carte-actions { display: flex; gap: 0.5rem; margin-top: 1rem; align-items: center; }
+
+.formulaire-inline { display: inline-flex; gap: 0.35rem; align-items: center; }
+.formulaire-inline input, .formulaire-inline select { padding: 0.35rem 0.5rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem; }
+.cellule-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+
+.bouton-secondaire { background: #fff; color: #1f3864; border-color: #cbd5e1; }
+.bouton-secondaire:hover { background: #f1f5f9; }
+.bouton-danger { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.bouton-danger:hover { background: #991b1b; }
+.bouton-petit { padding: 0.35rem 0.65rem; font-size: 0.85rem; }

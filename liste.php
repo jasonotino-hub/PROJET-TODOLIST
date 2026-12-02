@@ -15,8 +15,25 @@ if ($liste === null) {
     require __DIR__ . "/inc/404.php";
 }
 
-$taches = recupererTachesDeListe($pdo, (int) $liste["id"]);
+$listeIdValide = (int) $liste["id"];
+$taches = recupererTachesDeListe($pdo, $listeIdValide);
 $titrePage = "Liste : " . $liste["nom"];
+
+$prioritesOptions = libellesPriorites();
+$statutsOptions = libellesStatuts();
+
+// Récupération d'un éventuel brouillon en session après erreur de validation sur tache-ajouter.php
+$brouillon = $_SESSION["brouillon_tache"][$listeIdValide] ?? null;
+unset($_SESSION["brouillon_tache"][$listeIdValide]);
+
+$erreursTache = $brouillon["erreurs"] ?? [];
+$saisieTache = [
+    "titre"       => $brouillon["titre"] ?? "",
+    "description" => $brouillon["description"] ?? "",
+    "priorite"    => $brouillon["priorite"] ?? "normale",
+    "statut"      => $brouillon["statut"] ?? "a_faire",
+    "echeance"    => $brouillon["echeance"] ?? "",
+];
 
 require __DIR__ . "/inc/entete.php";
 ?>
@@ -25,7 +42,82 @@ require __DIR__ . "/inc/entete.php";
     <a href="mes-listes.php">&larr; Retour à mes listes</a>
 </p>
 
-<h1><?= e($liste["nom"]) ?></h1>
+<div class="entete-liste">
+    <h1><?= e($liste["nom"]) ?></h1>
+
+    <div class="actions-liste">
+        <form method="post" action="liste-renommer.php" class="formulaire-inline">
+            <input type="hidden" name="liste_id" value="<?= $listeIdValide ?>">
+            <input type="text" name="nom" value="<?= e($liste["nom"]) ?>" maxlength="100" required>
+            <button type="submit" class="bouton bouton-secondaire bouton-petit">Renommer</button>
+        </form>
+
+        <form method="post" action="liste-supprimer.php" class="form-inline"
+              onsubmit="return confirm('Supprimer cette liste et toutes ses tâches ?');">
+            <input type="hidden" name="liste_id" value="<?= $listeIdValide ?>">
+            <button type="submit" class="bouton bouton-danger bouton-petit">Supprimer la liste</button>
+        </form>
+    </div>
+</div>
+
+<h2>Ajouter une tâche</h2>
+
+<?php if (count($erreursTache) > 0): ?>
+    <div class="alerte alerte-erreur">
+        <ul>
+            <?php foreach ($erreursTache as $erreur): ?>
+                <li><?= e($erreur) ?></li>
+            <?php endforeach; ?>
+        </ul>
+    </div>
+<?php endif; ?>
+
+<form method="post" action="tache-ajouter.php" class="formulaire">
+    <input type="hidden" name="liste_id" value="<?= $listeIdValide ?>">
+
+    <label>
+        Titre *
+        <input type="text" name="titre" value="<?= e($saisieTache["titre"]) ?>" maxlength="150" required>
+    </label>
+
+    <label>
+        Description (facultative)
+        <textarea name="description" rows="2"><?= e($saisieTache["description"]) ?></textarea>
+    </label>
+
+    <div class="ligne-champs">
+        <label>
+            Priorité
+            <select name="priorite">
+                <?php foreach ($prioritesOptions as $code => $libelle): ?>
+                    <option value="<?= e($code) ?>" <?= $saisieTache["priorite"] === $code ? "selected" : "" ?>>
+                        <?= e($libelle) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+
+        <label>
+            Statut
+            <select name="statut">
+                <?php foreach ($statutsOptions as $code => $libelle): ?>
+                    <option value="<?= e($code) ?>" <?= $saisieTache["statut"] === $code ? "selected" : "" ?>>
+                        <?= e($libelle) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+
+        <label>
+            Échéance (facultative)
+            <input type="date" name="echeance" value="<?= e($saisieTache["echeance"]) ?>">
+        </label>
+    </div>
+
+    <button type="submit" class="bouton">Ajouter la tâche</button>
+</form>
+
+<h2>Tâches de la liste</h2>
 
 <?php if (count($taches) === 0): ?>
     <p class="vide">Aucune tâche dans cette liste pour le moment.</p>
@@ -37,10 +129,12 @@ require __DIR__ . "/inc/entete.php";
                 <th>Priorité</th>
                 <th>Statut</th>
                 <th>Échéance</th>
+                <th>Actions</th>
             </tr>
         </thead>
         <tbody>
             <?php foreach ($taches as $tache): ?>
+                <?php $tacheIdValide = (int) $tache["id"]; ?>
                 <tr>
                     <td>
                         <strong><?= e($tache["titre"]) ?></strong>
@@ -59,6 +153,25 @@ require __DIR__ . "/inc/entete.php";
                         </span>
                     </td>
                     <td><?= $tache["echeance"] !== null ? e($tache["echeance"]) : "—" ?></td>
+                    <td class="cellule-actions">
+                        <form method="post" action="tache-statut.php" class="formulaire-inline">
+                            <input type="hidden" name="tache_id" value="<?= $tacheIdValide ?>">
+                            <select name="statut" aria-label="Changer le statut">
+                                <?php foreach ($statutsOptions as $code => $libelle): ?>
+                                    <option value="<?= e($code) ?>" <?= $tache["statut"] === $code ? "selected" : "" ?>>
+                                        <?= e($libelle) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="submit" class="bouton bouton-secondaire bouton-petit">OK</button>
+                        </form>
+
+                        <form method="post" action="tache-supprimer.php" class="form-inline"
+                              onsubmit="return confirm('Supprimer cette tâche ?');">
+                            <input type="hidden" name="tache_id" value="<?= $tacheIdValide ?>">
+                            <button type="submit" class="bouton bouton-danger bouton-petit">Supprimer</button>
+                        </form>
+                    </td>
                 </tr>
             <?php endforeach; ?>
         </tbody>
