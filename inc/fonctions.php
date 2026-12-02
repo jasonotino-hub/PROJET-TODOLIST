@@ -150,3 +150,98 @@ function classePriorite(string $priorite): string
         default   => "badge badge-gris",
     };
 }
+
+/**
+ * Filtre et trie un tableau de tâches selon les critères choisis.
+ *
+ * @param array<int, array<string, mixed>> $taches
+ * @return array<int, array<string, mixed>>
+ */
+function filtrerEtTrierTaches(
+    array $taches,
+    string $statut = "",
+    string $priorite = "",
+    string $recherche = "",
+    string $tri = "date_creation"
+): array {
+    $statutsAutorises = libellesStatuts();
+    $prioritesAutorisees = libellesPriorites();
+
+    $trisAutorises = [
+        "date_creation",
+        "titre",
+        "echeance",
+    ];
+
+    // Repli sécurisé sur le tri par défaut si la valeur demandée est inconnue
+    if (!in_array($tri, $trisAutorises, true)) {
+        $tri = "date_creation";
+    }
+
+    $resultat = $taches;
+
+    // Filtre par statut (uniquement si le statut fait partie des valeurs autorisées)
+    if ($statut !== "" && isset($statutsAutorises[$statut])) {
+        $resultat = array_filter(
+            $resultat,
+            fn(array $tache): bool => (string) ($tache["statut"] ?? "") === $statut
+        );
+    }
+
+    // Filtre par priorité (uniquement si la priorité fait partie des valeurs autorisées)
+    if ($priorite !== "" && isset($prioritesAutorisees[$priorite])) {
+        $resultat = array_filter(
+            $resultat,
+            fn(array $tache): bool => (string) ($tache["priorite"] ?? "") === $priorite
+        );
+    }
+
+    // Recherche insensible à la casse dans le titre (et la description si présente)
+    $motCle = trim($recherche);
+    if ($motCle !== "") {
+        $motCleMinuscule = mb_strtolower($motCle);
+        $resultat = array_filter(
+            $resultat,
+            fn(array $tache): bool => str_contains(
+                mb_strtolower((string) ($tache["titre"] ?? "")),
+                $motCleMinuscule
+            ) || str_contains(
+                mb_strtolower((string) ($tache["description"] ?? "")),
+                $motCleMinuscule
+            )
+        );
+    }
+
+    // Réindexation avant tri avec usort()
+    $resultat = array_values($resultat);
+
+    usort($resultat, function (array $a, array $b) use ($tri): int {
+        return match ($tri) {
+            "titre" => strnatcasecmp((string) ($a["titre"] ?? ""), (string) ($b["titre"] ?? "")),
+            "echeance" => (function () use ($a, $b): int {
+                $echA = $a["echeance"] ?? null;
+                $echB = $b["echeance"] ?? null;
+
+                // Les tâches sans échéance passent après celles qui ont une échéance
+                if ($echA === null && $echB === null) {
+                    return ((int) ($a["id"] ?? 0)) <=> ((int) ($b["id"] ?? 0));
+                }
+                if ($echA === null) {
+                    return 1;
+                }
+                if ($echB === null) {
+                    return -1;
+                }
+
+                $cmp = strcmp((string) $echA, (string) $echB);
+                return $cmp !== 0 ? $cmp : (((int) ($a["id"] ?? 0)) <=> ((int) ($b["id"] ?? 0)));
+            })(),
+            default => (function () use ($a, $b): int {
+                $cmp = strcmp((string) ($a["date_creation"] ?? ""), (string) ($b["date_creation"] ?? ""));
+                return $cmp !== 0 ? $cmp : (((int) ($a["id"] ?? 0)) <=> ((int) ($b["id"] ?? 0)));
+            })(),
+        };
+    });
+
+    return $resultat;
+}
