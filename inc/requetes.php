@@ -306,3 +306,111 @@ function supprimerTache(PDO $pdo, int $tacheId, int $utilisateurId): bool
 
     return $stmt->rowCount() > 0;
 }
+
+/**
+ * Calcule les statistiques globales des listes et tâches d'un utilisateur en SQL.
+ *
+ * @return array{
+ *     nb_listes: int,
+ *     nb_taches: int,
+ *     par_statut: array<string, int>,
+ *     par_priorite: array<string, int>
+ * }
+ */
+function recupererStatistiquesUtilisateur(PDO $pdo, int $utilisateurId): array
+{
+    $sqlListes = "SELECT COUNT(*) AS total
+                  FROM liste
+                  WHERE utilisateur_id = :utilisateur_id";
+    $stmtListes = $pdo->prepare($sqlListes);
+    $stmtListes->execute([":utilisateur_id" => $utilisateurId]);
+    $nbListes = (int) ($stmtListes->fetchColumn() ?: 0);
+
+    $sqlTotauxTaches = "SELECT COUNT(*) AS total
+                        FROM tache t
+                        INNER JOIN liste l ON l.id = t.liste_id
+                        WHERE l.utilisateur_id = :utilisateur_id";
+    $stmtTotaux = $pdo->prepare($sqlTotauxTaches);
+    $stmtTotaux->execute([":utilisateur_id" => $utilisateurId]);
+    $nbTaches = (int) ($stmtTotaux->fetchColumn() ?: 0);
+
+    $parStatut = [
+        "a_faire"  => 0,
+        "en_cours" => 0,
+        "termine"  => 0,
+    ];
+
+    $sqlStatut = "SELECT t.statut, COUNT(*) AS nb
+                  FROM tache t
+                  INNER JOIN liste l ON l.id = t.liste_id
+                  WHERE l.utilisateur_id = :utilisateur_id
+                  GROUP BY t.statut";
+    $stmtStatut = $pdo->prepare($sqlStatut);
+    $stmtStatut->execute([":utilisateur_id" => $utilisateurId]);
+    foreach ($stmtStatut->fetchAll() as $ligne) {
+        $code = (string) $ligne["statut"];
+        if (array_key_exists($code, $parStatut)) {
+            $parStatut[$code] = (int) $ligne["nb"];
+        }
+    }
+
+    $parPriorite = [
+        "basse"   => 0,
+        "normale" => 0,
+        "haute"   => 0,
+    ];
+
+    $sqlPriorite = "SELECT t.priorite, COUNT(*) AS nb
+                    FROM tache t
+                    INNER JOIN liste l ON l.id = t.liste_id
+                    WHERE l.utilisateur_id = :utilisateur_id
+                    GROUP BY t.priorite";
+    $stmtPriorite = $pdo->prepare($sqlPriorite);
+    $stmtPriorite->execute([":utilisateur_id" => $utilisateurId]);
+    foreach ($stmtPriorite->fetchAll() as $ligne) {
+        $code = (string) $ligne["priorite"];
+        if (array_key_exists($code, $parPriorite)) {
+            $parPriorite[$code] = (int) $ligne["nb"];
+        }
+    }
+
+    return [
+        "nb_listes"    => $nbListes,
+        "nb_taches"    => $nbTaches,
+        "par_statut"   => $parStatut,
+        "par_priorite" => $parPriorite,
+    ];
+}
+
+/**
+ * Récupère les 5 prochaines tâches non terminées ayant une échéance, triées par échéance croissante.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function recupererProchainesTaches(PDO $pdo, int $utilisateurId, int $limite = 5): array
+{
+    $limiteSecurisee = max(1, min(50, $limite));
+
+    $sql = "SELECT
+                t.id,
+                t.liste_id,
+                t.titre,
+                t.priorite,
+                t.statut,
+                t.echeance,
+                l.nom AS liste_nom
+            FROM tache t
+            INNER JOIN liste l ON l.id = t.liste_id
+            WHERE l.utilisateur_id = :utilisateur_id
+              AND t.statut <> 'termine'
+              AND t.echeance IS NOT NULL
+            ORDER BY t.echeance ASC, t.id ASC
+            LIMIT :limite";
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->bindValue(":utilisateur_id", $utilisateurId, PDO::PARAM_INT);
+    $stmt->bindValue(":limite", $limiteSecurisee, PDO::PARAM_INT);
+    $stmt->execute();
+
+    return $stmt->fetchAll();
+}
